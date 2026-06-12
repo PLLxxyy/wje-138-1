@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button, Card, Select, Table, message, Space } from 'antd';
+import type { TableColumnsType } from 'antd';
 import { dispatchApi } from '../api/dispatch';
 import type { DispatchOrder } from '../types';
 import { DispatchStatus } from '../types';
@@ -8,7 +9,9 @@ import { Timeline } from '../components/common/Timeline';
 import { PageShell } from './PageShell';
 import { useDispatch } from '../hooks/useDispatch';
 
-const statusOptions = [
+type StatusFilterValue = 'all' | DispatchStatus;
+
+const statusOptions: { value: StatusFilterValue; label: string }[] = [
   { value: 'all', label: '全部状态' },
   { value: DispatchStatus.Pending, label: '待指派' },
   { value: DispatchStatus.Assigned, label: '已指派' },
@@ -18,7 +21,7 @@ const statusOptions = [
 
 export function DispatchCenter() {
   const [orders, setOrders] = useState<DispatchOrder[]>([]);
-  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilterValue>('all');
   const [loading, setLoading] = useState(false);
   const { canAdvance, getNextStatusLabel, getStatusLabel } = useDispatch();
 
@@ -54,9 +57,10 @@ export function DispatchCenter() {
     if (!canAdvance(order)) return null;
     const nextLabel = getNextStatusLabel(order);
     const isInProgress = order.status === DispatchStatus.InProgress;
+    const buttonType: 'primary' | 'default' = isInProgress ? 'default' : 'primary';
     return (
       <Button
-        type={isInProgress ? 'default' : 'primary'}
+        type={buttonType}
         size="small"
         onClick={() => handleAdvance(order)}
       >
@@ -65,12 +69,12 @@ export function DispatchCenter() {
     );
   };
 
-  const columns = [
+  const columns: TableColumnsType<DispatchOrder> = [
     { title: '单号', dataIndex: 'orderNo', key: 'orderNo' },
-    { title: '路线', key: 'route', render: (_, r: DispatchOrder) => `${r.origin} → ${r.destination}` },
+    { title: '路线', key: 'route', render: (_, r) => `${r.origin} → ${r.destination}` },
     { title: '货物', dataIndex: 'cargo', key: 'cargo' },
-    { title: '状态', key: 'status', render: (_, r: DispatchOrder) => <StatusBadge status={getStatusLabel(r.status)} /> },
-    { title: '操作', key: 'action', width: 120, render: (_, r: DispatchOrder) => <Space>{getAdvanceButton(r)}</Space> }
+    { title: '状态', key: 'status', render: (_, r) => <StatusBadge status={getStatusLabel(r.status)} /> },
+    { title: '操作', key: 'action', width: 120, render: (_, r) => <Space>{getAdvanceButton(r)}</Space> }
   ];
 
   return <PageShell title="调度中心">
@@ -79,7 +83,7 @@ export function DispatchCenter() {
         title="调度单"
         extra={
           <Space>
-            <Select
+            <Select<StatusFilterValue>
               value={statusFilter}
               onChange={setStatusFilter}
               options={statusOptions}
@@ -89,7 +93,7 @@ export function DispatchCenter() {
           </Space>
         }
       >
-        <Table
+        <Table<DispatchOrder>
           rowKey="id"
           dataSource={filteredOrders}
           columns={columns}

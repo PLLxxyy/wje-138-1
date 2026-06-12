@@ -1,4 +1,9 @@
 import { Timeline as AntTimeline } from 'antd';
+import type { TimelineProps } from 'antd';
+
+type TimelineItem = NonNullable<TimelineProps['items']>[number];
+
 export function Timeline({ items }: { items: string[] }) {
-  return <AntTimeline items={items.map((children) => ({ children }))} />;
+  const timelineItems: TimelineItem[] = items.map((text) => ({ children: text }));
+  return <AntTimeline items={timelineItems} />;
 }

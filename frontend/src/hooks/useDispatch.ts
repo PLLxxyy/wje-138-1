@@ -15,7 +15,7 @@ const NEXT_STATUS_LABELS: Partial<Record<DispatchStatus, string>> = {
 };
 
 export function useDispatch() {
-  const canAdvance = (order: DispatchOrder) =>
+  const canAdvance = (order: DispatchOrder): boolean =>
     order.status === DispatchStatus.Pending ||
     order.status === DispatchStatus.Assigned ||
     order.status === DispatchStatus.InProgress;
@@ -29,10 +29,10 @@ export function useDispatch() {
     }
   };
 
-  const getStatusLabel = (status: DispatchStatus) => STATUS_LABELS[status] || status;
-  const getNextStatusLabel = (order: DispatchOrder) => {
+  const getStatusLabel = (status: DispatchStatus): string => STATUS_LABELS[status] || status;
+  const getNextStatusLabel = (order: DispatchOrder): string => {
     const next = nextStatus(order);
-    return next ? NEXT_STATUS_LABELS[next] || next : '';
+    return next ? NEXT_STATUS_LABELS[next] || '' : '';
   };
 
   return { canAdvance, nextStatus, getStatusLabel, getNextStatusLabel };
