@@ -1,18 +1,105 @@
 import { useEffect, useState } from 'react';
-import { Button, Card, Select, Table } from 'antd';
+import { Button, Card, Select, Table, message, Space } from 'antd';
 import { dispatchApi } from '../api/dispatch';
 import type { DispatchOrder } from '../types';
+import { DispatchStatus } from '../types';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { Timeline } from '../components/common/Timeline';
 import { PageShell } from './PageShell';
+import { useDispatch } from '../hooks/useDispatch';
+
+const statusOptions = [
+  { value: 'all', label: '全部状态' },
+  { value: DispatchStatus.Pending, label: '待指派' },
+  { value: DispatchStatus.Assigned, label: '已指派' },
+  { value: DispatchStatus.InProgress, label: '运输中' },
+  { value: DispatchStatus.Completed, label: '已完成' }
+];
 
 export function DispatchCenter() {
   const [orders, setOrders] = useState<DispatchOrder[]>([]);
-  useEffect(() => { dispatchApi.list().then(setOrders).catch(() => setOrders([])); }, []);
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [loading, setLoading] = useState(false);
+  const { canAdvance, getNextStatusLabel, getStatusLabel } = useDispatch();
+
+  const fetchOrders = async () => {
+    setLoading(true);
+    try {
+      const data = await dispatchApi.list();
+      setOrders(data);
+    } catch {
+      setOrders([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { fetchOrders(); }, []);
+
+  const handleAdvance = async (order: DispatchOrder) => {
+    try {
+      const updated = await dispatchApi.advance(order.id);
+      setOrders(prev => prev.map(o => o.id === updated.id ? updated : o));
+      message.success(`调度单已${getNextStatusLabel(order)}`);
+    } catch (e) {
+      message.error('操作失败，请重试');
+    }
+  };
+
+  const filteredOrders = statusFilter === 'all'
+    ? orders
+    : orders.filter(o => o.status === statusFilter);
+
+  const getAdvanceButton = (order: DispatchOrder) => {
+    if (!canAdvance(order)) return null;
+    const nextLabel = getNextStatusLabel(order);
+    const isInProgress = order.status === DispatchStatus.InProgress;
+    return (
+      <Button
+        type={isInProgress ? 'default' : 'primary'}
+        size="small"
+        onClick={() => handleAdvance(order)}
+      >
+        {nextLabel}
+      </Button>
+    );
+  };
+
+  const columns = [
+    { title: '单号', dataIndex: 'orderNo', key: 'orderNo' },
+    { title: '路线', key: 'route', render: (_, r: DispatchOrder) => `${r.origin} → ${r.destination}` },
+    { title: '货物', dataIndex: 'cargo', key: 'cargo' },
+    { title: '状态', key: 'status', render: (_, r: DispatchOrder) => <StatusBadge status={getStatusLabel(r.status)} /> },
+    { title: '操作', key: 'action', width: 120, render: (_, r: DispatchOrder) => <Space>{getAdvanceButton(r)}</Space> }
+  ];
+
   return <PageShell title="调度中心">
     <div className="grid grid-2">
-      <Card title="调度单"><Select defaultValue="all" options={[{ value: 'all', label: '全部状态' }]} /><Button type="primary" style={{ marginLeft: 12 }}>创建调度单</Button><Table rowKey="id" dataSource={orders} columns={[{ title: '单号', dataIndex: 'orderNo' }, { title: '路线', render: (_, r) => `${r.origin} → ${r.destination}` }, { title: '状态', render: (_, r) => <StatusBadge status={r.status} /> }]} pagination={false} /></Card>
-      <Card title="运输时间线"><Timeline items={['创建调度单', '指派车辆与司机', '开始运输', '完成运输']} /></Card>
+      <Card
+        title="调度单"
+        extra={
+          <Space>
+            <Select
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={statusOptions}
+              style={{ width: 140 }}
+            />
+            <Button type="primary">创建调度单</Button>
+          </Space>
+        }
+      >
+        <Table
+          rowKey="id"
+          dataSource={filteredOrders}
+          columns={columns}
+          pagination={false}
+          loading={loading}
+        />
+      </Card>
+      <Card title="运输时间线">
+        <Timeline items={['创建调度单', '指派车辆与司机', '开始运输', '完成运输']} />
+      </Card>
     </div>
   </PageShell>;
 }
